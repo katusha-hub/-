@@ -200,55 +200,43 @@ def match_components(parts: list[str], db: dict, search_index: dict):
 
 
 st.set_page_config(page_title="Анализ состава шампуней", layout="centered")
-
 st.title("Анализ состава средств для мытья головы")
 st.caption("Прототип приложения для распознавания и справочного пояснения компонентов (ГБОУ Школа № 1581)")
-
 db, search_index = load_database("components.txt")
-
 tab_photo, tab_text = st.tabs(["Сфотографировать / Загрузить фото", "Вставить текст состава"])
-
 raw_text = ""
 
 with tab_photo:
     source_choice = st.radio("Источник изображения:", ["Загрузить файл", "Сделать фото камерой"], horizontal=True)
     if source_choice == "Загрузить файл":
-        img_file = st.file_uploader(
-            "Выберите фото этикетки (обрежьте область состава для точности)",
-            type=["jpg", "jpeg", "png"],
-        )
+        img_file = st.file_uploader("Выберите фото этикетки", type=["jpg", "jpeg", "png"])
     else:
         img_file = st.camera_input("Наведите камеру на состав шампуня")
-
     if img_file is not None:
         image = Image.open(img_file)
         st.image(image, caption="Загруженное изображение", use_container_width=True)
-        with st.spinner("Выполняется предобработка и OCR-распознавание..."):
+        with st.spinner("Выполняется распознавание..."):
             raw_text = run_ocr(image)
 
 with tab_text:
     sample = "Вода, лауретсульфат натрия, кокамидопропилбетаин, глицерин, салициловая кислота, метилизотиазолинон, отдушка, лимонен"
-    raw_text_input = st.text_area("Введите или вставьте перечень ингредиентов:", value=sample, height=120)
+    raw_text_input = st.text_area("Введите перечень ингредиентов:", value=sample, height=120)
     if st.button("Проанализировать текст"):
         raw_text = raw_text_input
 
 if raw_text:
     st.divider()
-    with st.expander("Промежуточный OCR-текст (для проверки точности чтения)", expanded=False):
+    with st.expander("Промежуточный OCR-текст", expanded=False):
         st.code(raw_text)
-
     parts = split_components(raw_text)
     matches, unknown = match_components(parts, db, search_index)
-
     attention_items = [m for m in matches if m["risk_group"] == "требует внимания"]
     neutral_items = [m for m in matches if m["risk_group"] == "нейтральный/средний"]
     safe_items = [m for m in matches if m["risk_group"] == "без отметки о риске в исходном списке"]
-
     col1, col2, col3 = st.columns(3)
     col1.metric("Найдено в базе", len(matches))
     col2.metric("Требует внимания", len(attention_items))
     col3.metric("Не найдено в базе", len(unknown))
-
     if attention_items:
         st.subheader("Компоненты, требующие внимания")
         for item in attention_items:
@@ -258,6 +246,7 @@ if raw_text:
                 st.markdown(f"• **Отметка справочника:** `{item['status']}`")
                 st.markdown(f"• **Пояснение:** {item['description']}")
                 if item["url"]:
-                    st.markdown(f"[Источник в справочнике]({item['url']})")
-
+                    st.markdown(f"[Источник]({item['url']})")
     if neutral_items:
+        st.subheader("Нейтральные / средние компоненты")
+        for item in neutral_items:
